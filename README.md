@@ -10,10 +10,10 @@ Implementación sobre n8n, arquitecturas probabilísticas de razonamiento (ReAct
      
      A diferencia de las automatizaciones lineales tradicionales (rígidas y deterministas), DevSpec AI implementa el ciclo
      de razonamiento ReAct (Thought → Action → Observation). Esto le permite interpretar la ambigüedad del lenguaje natural, 
-     redactar historias de usuario en formato estándar (\*Como/Quiero/Para\*), formular criterios de aceptación BDD 
-     (\*Given/When/Then\*), identificar dependencias técnicas y registrar de forma autónoma cada ítem en el backlog del 
+     redactar historias de usuario en formato estándar (\Como/Quiero/Para\), formular criterios de aceptación BDD 
+     (\Given/When/Then\), identificar dependencias técnicas y registrar de forma autónoma cada ítem en el backlog del 
      proyecto. 
      
      El proyecto está diseñado bajo un enfoque modular y evolutivo que avanza incrementalmente a lo largo de 11 módulos, 
      escalando desde un agente base individual hasta una arquitectura multi-agente distribuida empresarial 
-     (\*\*DMSA - Dynamic Multi-Agent Software Architecture\*\*).
+     (\DMSA - Dynamic Multi-Agent Software Architecture\).
