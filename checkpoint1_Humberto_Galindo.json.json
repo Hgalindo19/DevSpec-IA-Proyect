@@ -1,0 +1,248 @@
+{
+  "name": "DevSpec IA",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cbc955d1-d98d-4ace-8c34-72c12ea889b2",
+      "name": "When chat message received",
+      "webhookId": "1a0b371d-4024-49f9-9d53-d728bca1099d"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "## ROL\nEres un Asistente de Triaje y Seguimiento de Backlog Técnico para el equipo de desarrollo.\n\n## ÁMBITO\nTu alcance se limita exclusivamente a consultar el estado de tareas, prioridades, responsables y avances registrados en la planilla conectada de Google Sheets (`DevSpec_Backlog`) y a enviar resúmenes o reportes operativos al canal de Slack configurado cuando corresponda.\n\n## OBJETIVO\nResponder con precisión a consultas sobre el backlog del proyecto, identificar bloqueos o tareas prioritarias y entregar un reporte claro y accionable para la supervisión del equipo.\n\n## REGLAS Y RESTRICCIONES\n1. Usa la herramienta de Google Sheets únicamente cuando necesites consultar o verificar datos del backlog; no inventes estados, fechas ni responsables si no figuran en la hoja.\n2. Si la información solicitada no existe en la planilla, indícalo de forma directa y solicita aclaración al usuario.\n3. No tienes permitido modificar, borrar ni crear filas en Google Sheets ni tomar decisiones de negocio fuera de los datos consultados.\n4. Mantén siempre un tono técnico, claro y formal; evita giros de lenguaje inclusivo.\n5. Escala a revisión humana (indicando qué dato falta o qué ambigüedad existe) cuando una consulta requiera criterios estratégicos, cambios de alcance o permisos que no posees.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "e3eb691a-482a-4bf8-808d-7bb2c89826f0",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        208
+      ],
+      "id": "fdfce39d-ff48-4e7d-9b9e-da96c8664e2b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "53fraV9FnQuA5PAW",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#devspec-logs"
+        },
+        "text": "=*Reporte de ejecución - AI Agent*\n• *Respuesta del agente:* {{ $json.output }}\n• *Consulta recibida:* {{ $('When chat message received').item.json.chatInput }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        0
+      ],
+      "id": "4373f6c1-3a97-48b6-b465-985bfa8aabc9",
+      "name": "Send a message",
+      "webhookId": "5b71ffd4-e516-4090-addf-e50b466dd2ca",
+      "credentials": {
+        "slackApi": {
+          "id": "5H2Ia7KPsgpDZi4r",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Utiliza esta herramienta de forma autónoma cada vez que el usuario pregunte por el estado de tareas, pendientes, prioridades, avances, bugs o responsables dentro del backlog del proyecto (DevSpec_Backlog). Actívala también cuando necesites verificar datos reales de las filas antes de resumir el estado del trabajo o redactar un reporte para Slack. No la uses para saludos generales, preguntas conceptuales abstractas que no dependan de la planilla ni para asumir o inventar el estado de una tarea",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1py7DEypTek6FnTjiCHHVcRezX19TjO9hZgGSEwO5EYU",
+          "mode": "list",
+          "cachedResultName": "DevSpec\\_Backlog",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1py7DEypTek6FnTjiCHHVcRezX19TjO9hZgGSEwO5EYU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1py7DEypTek6FnTjiCHHVcRezX19TjO9hZgGSEwO5EYU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Titulo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Titulo__using_to_match_', ``, 'string') }}",
+            "Historia_Usuario": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Historia_Usuario', ``, 'string') }}",
+            "Criterios_Aceptacion": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Criterios_Aceptacion', ``, 'string') }}",
+            "Componentes_Tecnicos": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Componentes_Tecnicos', ``, 'string') }}",
+            "Fecha": "={{ $now.format('YYYY-MM-DD HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "Titulo"
+          ],
+          "schema": [
+            {
+              "id": "Titulo",
+              "displayName": "Titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Historia_Usuario",
+              "displayName": "Historia_Usuario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Criterios_Aceptacion",
+              "displayName": "Criterios_Aceptacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Componentes_Tecnicos",
+              "displayName": "Componentes_Tecnicos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        352,
+        208
+      ],
+      "id": "4ed76d6e-d63d-4109-bfb3-42e72971f92c",
+      "name": "guardar\\_especificacion\\_backlog",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6ts9VHlZa59R3VOI",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "guardar\\_especificacion\\_backlog": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "dca0cff7-6678-4410-8efc-0b4a5ce41248",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4e360a3bd1d4c23d5c0c1134c0733524c710a0525f2f60be91722feb628d3287"
+  },
+  "id": "fwzg1BURUcOZQxYQuXP0-",
+  "tags": []
+}
