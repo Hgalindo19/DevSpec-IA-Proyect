@@ -1,0 +1,1055 @@
+{
+  "name": "DevSpec_AI_Manager",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -160,
+        -80
+      ],
+      "id": "cbc955d1-d98d-4ace-8c34-72c12ea889b2",
+      "name": "When chat message received",
+      "webhookId": "1a0b371d-4024-49f9-9d53-d728bca1099d"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        464,
+        304
+      ],
+      "id": "fdfce39d-ff48-4e7d-9b9e-da96c8664e2b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "53fraV9FnQuA5PAW",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "072b00b9-6d09-4edf-9c4c-c177fce41c8e",
+              "name": "user_query",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "b058428f-7b71-44fd-9b21-5790da31400e",
+              "name": "correlation_id",
+              "value": "=req_{{ $now.toMillis() }}_{{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "f8e119c8-52bb-44dd-9110-3e53f65a3af1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32,
+        -80
+      ],
+      "id": "be87bd9a-efcb-4087-a2ea-a6000cdb04aa",
+      "name": "Contexto_y_Trazabilidad"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "311e0d4b-e373-4a3d-95ae-fd898f2c8e2b",
+              "name": "user_query",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.user_query.replace(/^\\/spec\\s*/i, '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "7208adef-9179-4664-91b2-93a81de6d556",
+              "name": "correlation_id",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "59d095d2-9d8c-4abf-9ef8-7fef1a5606ec",
+              "name": "categoria",
+              "value": "NUEVA_ESPECIFICACION",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1280,
+        -496
+      ],
+      "id": "3cb5a988-f064-4dee-b084-52200eed6072",
+      "name": "Sanitizar_Nueva_Spec"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "336d4857-f225-4bc4-9158-84096ad3fcb8",
+              "name": "status",
+              "value": "fallback",
+              "type": "string"
+            },
+            {
+              "id": "c052062f-8223-4567-9c78-bffe0cd1f9f8",
+              "name": "correlation_id",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a15933a7-eb73-496f-a84b-3a1fbfaa5d7c",
+              "name": "user_query",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.user_query }}",
+              "type": "string"
+            },
+            {
+              "id": "6c98fe7c-c7b0-447d-af08-32a1112f91fa",
+              "name": "output",
+              "value": "=No pude identificar una solicitud de especificación ni una consulta al backlog. Puedes escribir `/spec` seguido de tu requerimiento para generar una historia de usuario, o `/consultar` para revisar tareas existentes. (Ref: {{ $('Contexto_y_Trazabilidad').item.json.correlation_id }})",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        416
+      ],
+      "id": "ce7d63c7-e3fb-4291-85b5-515299f53ab4",
+      "name": "Respuesta_Fallback"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "4JLUq5ZYKFfBOymhToA8A",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/4JLUq5ZYKFfBOymhToA8A",
+          "cachedResultName": "Worker_PO_Especialista"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1488,
+        -496
+      ],
+      "id": "fc7ccb89-0609-41a7-8746-76e22b1a4b7a",
+      "name": "Call Worker_PO_Especialista",
+      "executeOnce": false,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "g8XHO5NhcnwWzNDGgQeT2",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/g8XHO5NhcnwWzNDGgQeT2",
+          "cachedResultName": "Worker_Dev_Especialista"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1456,
+        160
+      ],
+      "id": "a5a212bd-a6fc-41c5-b0f0-8ba3be42ff90",
+      "name": "Call Worker_Dev_Especialista",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "devspec-logs",
+          "mode": "name"
+        },
+        "text": "=[DevSpec Manager] Tarea procesada | Worker: {{ $('Call Worker_PO_Especialista').item.json.worker || 'Worker_PO_Especialista' }} | Req ID: {{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1936,
+        -688
+      ],
+      "id": "f3b5f7d0-2a1b-4ffe-b2c3-6f95a294115c",
+      "name": "Notificar_Exito_Slack",
+      "webhookId": "e125bfe2-7988-4756-b89f-ecc5df9182e4",
+      "credentials": {
+        "slackApi": {
+          "id": "5H2Ia7KPsgpDZi4r",
+          "name": "Slack account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1aae672b-2fce-49da-a690-a1adb992ce95",
+              "name": "output",
+              "value": "=✅ *Especificación generada correctamente* (ID: `{{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}`)  *Título:* {{ $('Call Worker_PO_Especialista').item.json.data?.titulo || 'No disponible' }}  *Historia de Usuario:* {{ $('Call Worker_PO_Especialista').item.json.data?.historia_usuario || 'No disponible' }}  *Criterios de Aceptación:* {{ (() => {   const c = $('Call Worker_PO_Especialista').item.json.data?.criterios_aceptacion;   if (!c) return 'No disponible';   let texto = '';   if (typeof c === 'string') {     texto = c;   } else if (Array.isArray(c)) {     texto = c.map((item, i) => {       if (typeof item === 'string') return `${i + 1}. ${item}`;       if (typeof item === 'object' && item !== null) {         return Object.entries(item)           .map(([k, v]) => `  • ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`)           .join('\\n');       }       return String(item);     }).join('\\n\\n');   } else {     texto = JSON.stringify(c, null, 2);   }   return texto.replace(/\\\\n/g, '\\n'); })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2144,
+        -576
+      ],
+      "id": "be9bffe0-14c8-4992-8c02-9db8b351af78",
+      "name": "Respuesta_Exito_Chat"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#devspec-logs",
+          "mode": "name"
+        },
+        "text": "=🚨 *[DevSpec Manager] Incidente / Contingencia* | Worker: `Worker_PO_Especialista` | Req ID: `{{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}` *Detalle:* {{ $json.error?.message || $json.error || $json.message || 'Timeout o fallo de validación en sub-workflow' }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1872,
+        -384
+      ],
+      "id": "66384e29-fea6-4184-9e06-61b057942c6f",
+      "name": "Notificar_Error_Slack",
+      "webhookId": "d80a9b17-a1ff-4f7f-9eea-d7f4d4a75880",
+      "credentials": {
+        "slackApi": {
+          "id": "5H2Ia7KPsgpDZi4r",
+          "name": "Slack account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c64368bd-50f8-4eef-8819-d7a8c7cc775c",
+              "name": "output",
+              "value": "=⚠️ *No se pudo completar la generación de la especificación* (ID: `{{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}`)\n\nOcurrió un problema al procesar tu solicitud con el especialista (posible tiempo de espera agotado o formato inválido). El incidente ya fue registrado automáticamente para revisión.\n\nPor favor, intenta reformular tu requerimiento o vuelve a enviarlo en unos instantes indicando este código de seguimiento.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2448,
+        -224
+      ],
+      "id": "11ecdb02-4fd1-460f-aaed-ab7de08b48b1",
+      "name": "Respuesta_Error_Chat"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        2576,
+        48
+      ],
+      "id": "357963ab-1813-4f24-bde8-17027aac75c2",
+      "name": "Chat",
+      "webhookId": "20529bfa-a92e-4e48-b408-56c035e8c905"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "27fc7724-63a7-4720-a9b8-a2b9cd34ba86",
+              "name": "user_query",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.user_query.replace(/^\\/(arch|tech|dev)\\s*/i, '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "94bc93e3-95e8-4d51-a642-e0ffc1d37730",
+              "name": "correlation_id",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a8dc776f-3646-4846-9695-fda4b0a974b3",
+              "name": "Titulo",
+              "value": "Especificación técnica solicitada por chat",
+              "type": "string"
+            },
+            {
+              "id": "3c0c03eb-995d-4c64-beff-ad31e5249d11",
+              "name": "Historia_Usuario",
+              "value": "={{ $('Contexto_y_Trazabilidad').item.json.user_query.replace(/^\\/(arch|tech|dev)\\s*/i, '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1248,
+        160
+      ],
+      "id": "dd53a84d-dc42-4481-adbd-14437020a9de",
+      "name": "Sanitizar_Spec_Tecnica"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4ef3e6ee-90e5-4743-a5cd-52f32f5b763e",
+              "name": "output",
+              "value": "={{ (() => {   const res = $('Call Worker_Dev_Especialista').item.json || {};   const d = res.data || res;   const id = $('Contexto_y_Trazabilidad').item.json.correlation_id || res.correlation_id || 'N/A';   const titulo = d.titulo || d.Titulo || 'Especificación Técnica';   const contenido = (d.componentes_tecnicos || 'No se generaron componentes técnicos.')     .toString()     .replace(/\\\\n/g, '\\n');    return `🛠️ **${titulo}** (ID: \\`${id}\\`)\\n\\n${contenido}`; })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        -16
+      ],
+      "id": "ea254975-9b06-42fb-803f-04d534bb8bc8",
+      "name": "Respuesta_Dev_Exito_Chat"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#devspec-logs",
+          "mode": "name"
+        },
+        "text": "=✅ *[DevSpec Manager] Tarea procesada* | Worker: `Worker_Dev_Especialista` | Req ID: `{{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}` *Título:* {{ $json.titulo || $json.Titulo || $json.data?.titulo || $('Sanitizar_Spec_Tecnica').item.json.user_query.slice(0, 80) }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1872,
+        -128
+      ],
+      "id": "a176af2d-b941-49dd-9f25-8be52426c317",
+      "name": "Notificar_Exito_Slack_Dev",
+      "webhookId": "d2ab2362-7cba-4593-96bf-1e4bede28398",
+      "credentials": {
+        "slackApi": {
+          "id": "5H2Ia7KPsgpDZi4r",
+          "name": "Slack account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#devspec-logs",
+          "mode": "name"
+        },
+        "text": "=🚨 *[DevSpec Manager] Incidente / Contingencia* | Worker: `Worker_Dev_Especialista` | Req ID: `{{ $('Contexto_y_Trazabilidad').item.json.correlation_id }}` *Detalle:* {{ $json.error?.message || $json.error || $json.message || 'Timeout o fallo de validación en sub-workflow técnico' }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1872,
+        176
+      ],
+      "id": "5dfa3e47-dc40-4c1d-a6f8-22fbca6b8a30",
+      "name": "Notificar_Error_Slack_Dev",
+      "webhookId": "4df7f756-9571-4cac-b939-2735c8b65e75",
+      "credentials": {
+        "slackApi": {
+          "id": "5H2Ia7KPsgpDZi4r",
+          "name": "Slack account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.user_query }}",
+                    "rightValue": "/spec",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    },
+                    "id": "c0555b1f-7b8f-451e-bcc2-2712908daebd"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NUEVA_ESPECIFICACION"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "320980c1-92ee-4ce8-a8a8-157cabf79b60",
+                    "leftValue": "={{ $json.user_query }}",
+                    "rightValue": "^/(arch|tech|dev)(\\s|$)",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ESPECIFICACION_TECNICA"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        -96
+      ],
+      "id": "836c3c5a-205a-45bd-85a2-5709543b14e2",
+      "name": "Switch_Comandos_Explicitos"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.user_query }}",
+        "options": {
+          "systemMessage": "Eres el Router de Triaje de DevSpec AI. Analiza la intención del usuario y clasifícala estrictamente en una de estas 3 opciones:\n1. NUEVA_ESPECIFICACION: si describe una necesidad de negocio, historia de usuario, funcionalidad, feature o criterios de aceptación desde el punto de vista funcional/producto.\n2. ESPECIFICACION_TECNICA: si pide diseñar arquitectura, endpoints, APIs, modelos de base de datos, microservicios, integraciones técnicas, refactorización o componentes de código/infraestructura.\n3. FALLBACK: para saludos, mensajes confusos o consultas fuera de desarrollo de software.\n\nResponde ÚNICAMENTE con el nombre exacto de la categoría, sin puntos, comillas ni explicaciones.",
+          "maxIterations": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        464,
+        144
+      ],
+      "id": "e3eb691a-482a-4bf8-808d-7bb2c89826f0",
+      "name": "Agente_Clasificador_Intencion"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.output || '').trim().toUpperCase() }}",
+                    "rightValue": "=NUEVA_ESPECIFICACION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "8cf14e42-9f99-410d-9998-db4a463ae4dd"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NUEVA_ESPECIFICACION"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "c679d154-5c03-4cc8-963b-07274fe1eb52",
+                    "leftValue": "={{ ($json.output || '').trim().toUpperCase() }}",
+                    "rightValue": "ESPECIFICACION_TECNICA",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ESPECIFICACION_TECNICA"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "FALLBACK"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        768,
+        128
+      ],
+      "id": "761c7d91-c6aa-45f6-b6a1-4df787a3a0bb",
+      "name": "Switch_Categorias_IA"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fb52391e-fa09-4e90-a7d4-9c9b4b053694",
+              "leftValue": "={{ ($json.status || '').trim().toLowerCase() }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1680,
+        -608
+      ],
+      "id": "9dff2725-1a1f-43ce-b1bc-6f4ba7657a50",
+      "name": "Validar_Respuesta_PO"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c9d84c68-97ec-43e7-a489-c1e3022af85a",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1632,
+        16
+      ],
+      "id": "8f232f4e-2f8c-4134-9b3c-dae5d7d2885b",
+      "name": "Validar_Respuesta_Dev"
+    },
+    {
+      "parameters": {
+        "content": "## 1. Ingreso y Enrutamiento Híbrido",
+        "height": 672,
+        "width": 1424,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -272,
+        -256
+      ],
+      "typeVersion": 1,
+      "id": "76c7b45e-1d17-4639-82de-cc907f2a989c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 2. Rama Funcional (Worker PO)",
+        "height": 560,
+        "width": 1152,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1184,
+        -720
+      ],
+      "typeVersion": 1,
+      "id": "85ab68ee-1920-4169-a73e-71f63ce87cac",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## 3. Rama Técnica (Worker Dev)",
+        "height": 528,
+        "width": 1152
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1184,
+        -144
+      ],
+      "typeVersion": 1,
+      "id": "1ede9851-389d-40b3-8b67-6398a8d23536",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## 4. Fallback",
+        "width": 480,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1504,
+        400
+      ],
+      "typeVersion": 1,
+      "id": "a014d8a3-cdcf-44ee-a915-9b2cb76de65c",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## 5. Contingencia y Salida",
+        "height": 720,
+        "width": 352,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2400,
+        -368
+      ],
+      "typeVersion": 1,
+      "id": "a04bc6f5-6007-4b96-af50-90afc9bf1c9c",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Contexto_y_Trazabilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente_Clasificador_Intencion",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto_y_Trazabilidad": {
+      "main": [
+        [
+          {
+            "node": "Switch_Comandos_Explicitos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitizar_Nueva_Spec": {
+      "main": [
+        [
+          {
+            "node": "Call Worker_PO_Especialista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Worker_PO_Especialista": {
+      "main": [
+        [
+          {
+            "node": "Validar_Respuesta_PO",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar_Error_Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Exito_Slack": {
+      "main": [
+        [
+          {
+            "node": "Respuesta_Exito_Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Error_Slack": {
+      "main": [
+        [
+          {
+            "node": "Respuesta_Error_Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta_Exito_Chat": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta_Error_Chat": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitizar_Spec_Tecnica": {
+      "main": [
+        [
+          {
+            "node": "Call Worker_Dev_Especialista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Worker_Dev_Especialista": {
+      "main": [
+        [
+          {
+            "node": "Validar_Respuesta_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar_Error_Slack_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Exito_Slack_Dev": {
+      "main": [
+        [
+          {
+            "node": "Respuesta_Dev_Exito_Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Error_Slack_Dev": {
+      "main": [
+        [
+          {
+            "node": "Respuesta_Error_Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta_Dev_Exito_Chat": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta_Fallback": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch_Comandos_Explicitos": {
+      "main": [
+        [
+          {
+            "node": "Sanitizar_Nueva_Spec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sanitizar_Spec_Tecnica",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente_Clasificador_Intencion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente_Clasificador_Intencion": {
+      "main": [
+        [
+          {
+            "node": "Switch_Categorias_IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch_Categorias_IA": {
+      "main": [
+        [
+          {
+            "node": "Sanitizar_Nueva_Spec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sanitizar_Spec_Tecnica",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta_Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar_Respuesta_PO": {
+      "main": [
+        [
+          {
+            "node": "Notificar_Exito_Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar_Error_Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar_Respuesta_Dev": {
+      "main": [
+        [
+          {
+            "node": "Notificar_Exito_Slack_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notificar_Error_Slack_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a3351fe6-7e6f-4e5d-9837-e4bdf91aa373",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4e360a3bd1d4c23d5c0c1134c0733524c710a0525f2f60be91722feb628d3287"
+  },
+  "id": "fwzg1BURUcOZQxYQuXP0-",
+  "tags": []
+}
