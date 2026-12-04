@@ -1,0 +1,320 @@
+{
+  "name": "Worker_Dev_Especialista",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        -16
+      ],
+      "id": "1bb407c9-5de6-4499-8500-78ad57ca0fb6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "53fraV9FnQuA5PAW",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a605486-2fdf-4711-a809-e8c03df0e275",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "ec4167ab-9138-4419-a889-de3ec5e2d3cf",
+              "name": "",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "4f819085-2313-4a51-8e95-adaa366b6e2e",
+              "name": "worker",
+              "value": "Worker_Dev_Arquitecto",
+              "type": "string"
+            },
+            {
+              "id": "e4dbdbc2-6285-474a-a807-5c67e64a9d8d",
+              "name": "correlation_id",
+              "value": "={{ $json.correlation_id || 'req_unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "78ebaa9a-d000-4322-9f4b-93858a9d0abe",
+              "name": "error_code",
+              "value": "={{ $json.error_code || 'INVALID_INPUT_SCHEMA' }}",
+              "type": "string"
+            },
+            {
+              "id": "53bbbd22-5430-4652-ac6f-521182174003",
+              "name": "message",
+              "value": "={{ $json.message || 'Falta información mínima válida para diseñar los componentes técnicos.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        688,
+        128
+      ],
+      "id": "7cca6d02-10d1-4619-aaef-17cf871b34b8",
+      "name": "Ruta de Error / Fallback",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f4a43e7b-21e0-4e85-b5d5-9a6bd02aa79d",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "cb070b1c-a64b-4edb-8c6b-0c2c361ec8da",
+              "name": "worker",
+              "value": "Worker_Dev_Arquitecto",
+              "type": "string"
+            },
+            {
+              "id": "45e39846-036c-4fbb-9778-3b9f4b217072",
+              "name": "correlation_id",
+              "value": "={{ $('Validar_Contrato_Dev').item.json.correlation_id || $json.correlation_id || 'req_unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "fa41e9e6-d6c0-4f9b-ae30-20d67edf0d87",
+              "name": "titulo",
+              "value": "={{ $('Validar_Contrato_Dev').item.json.Titulo || $json.Titulo }}",
+              "type": "string"
+            },
+            {
+              "id": "3c47514a-5396-41b2-8ae3-78e81e0939f9",
+              "name": "componentes_tecnicos",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        992,
+        -176
+      ],
+      "id": "1d9257d2-ed0b-49a3-878d-6225af226bae",
+      "name": "Salida Exitosa",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Genera los componentes técnicos y la arquitectura para el siguiente requerimiento:\nTítulo: {{ $json.Titulo }}\nHistoria de usuario: {{ $json.Historia_Usuario }}\nCriterios de aceptación: {{ $json.Criterios_Aceptacion || \"No especificados\" }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Eres un Arquitecto de Software y Desarrollador Backend Senior. Tu única tarea es analizar la historia de usuario recibida y definir la especificación técnica mínima: 1\\. Endpoints HTTP requeridos (Método, ruta sugerida y códigos de estado HTTP principales, ej: POST /api/v1/... -&gt; 201 Created). 2\\. Modelos o entidades de base de datos afectadas (tablas principales y campos clave). 3\\. Breve nota de seguridad o autenticación requerida. Responde de forma concisa, directa y estructurada en texto limpio, sin introducciones ni despedidas innecesarias."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        640,
+        -176
+      ],
+      "id": "a7736bff-75bf-4682-b0c8-403e1815b240",
+      "name": "Arquitecto_Tecnico_LLM",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "Titulo"
+            },
+            {
+              "name": "Historia_Usuario"
+            },
+            {
+              "name": "Criterios_Aceptacion"
+            },
+            {
+              "name": "Componentes_Tecnicos"
+            },
+            {
+              "name": "Fecha"
+            },
+            {
+              "name": "correlation_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b1a3a7fd-7a93-47a7-adb2-0e8d194f57d1",
+      "name": "Trigger_Worker_Dev",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\nconst titulo = typeof input.Titulo === \"string\" ? input.Titulo.trim() : \"\";\nconst historia = typeof input.Historia_Usuario === \"string\" ? input.Historia_Usuario.trim() : \"\";\nconst criterios = typeof input.Criterios_Aceptacion === \"string\" ? input.Criterios_Aceptacion.trim() : \"\";\nconst correlationId = input.correlation_id || \"req_unknown\";\n\nif (!titulo || titulo.length < 4 || historia.length < 10) {\n  return [\n    {\n      json: {\n        status: \"error\",\n        worker: \"Worker_Dev_Arquitecto\",\n        correlation_id: correlationId,\n        error_code: \"INVALID_INPUT_SCHEMA\",\n        message: \"Falta información mínima válida (Titulo o Historia_Usuario) para diseñar los componentes técnicos.\",\n        is_valid: false\n      }\n    }\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ...input,\n      Titulo: titulo,\n      Historia_Usuario: historia,\n      Criterios_Aceptacion: criterios,\n      correlation_id: correlationId,\n      is_valid: true\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c7bc4a1a-20e6-4f58-a38a-d30e3dc2d1b6",
+      "name": "Validar_Contrato_Dev",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "62eaad9d-530d-4739-a17b-5a8a3f7770cb",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        400,
+        0
+      ],
+      "id": "d711d41b-14c3-428f-9846-0ae01ba1a4e8",
+      "name": "Es_Input_Valido_Dev",
+      "retryOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Arquitecto_Tecnico_LLM",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arquitecto_Tecnico_LLM": {
+      "main": [
+        [
+          {
+            "node": "Salida Exitosa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger_Worker_Dev": {
+      "main": [
+        [
+          {
+            "node": "Validar_Contrato_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar_Contrato_Dev": {
+      "main": [
+        [
+          {
+            "node": "Es_Input_Valido_Dev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es_Input_Valido_Dev": {
+      "main": [
+        [
+          {
+            "node": "Arquitecto_Tecnico_LLM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ruta de Error / Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 45
+  },
+  "versionId": "430cd15e-c28c-4f8a-94ab-9f3dc20b1316",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4e360a3bd1d4c23d5c0c1134c0733524c710a0525f2f60be91722feb628d3287"
+  },
+  "id": "g8XHO5NhcnwWzNDGgQeT2",
+  "tags": []
+}
