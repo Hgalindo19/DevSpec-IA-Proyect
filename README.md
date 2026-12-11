@@ -1,8 +1,7 @@
-```markdown
-# DevSpec AI — Arquitectura Modular Multi-Agente (Patrón Manager-Worker)
+# DevSpec AI — Arquitectura Modular Multi-Agente con Memoria Persistente
 
-**Segunda Pre-entrega — Proyecto Integrador de AI Automation Avanzado (Coderhouse)**  
-**Autor:** Humberto Galindo | **Comisión:** 97325 | **Stack:** n8n · OpenAI API · JavaScript · Slack
+**Tercera Pre-entrega — Proyecto Integrador de AI Automation Avanzado (Coderhouse)**  
+**Autor:** Humberto Galindo | **Comisión:** 97325 | **Stack:** n8n · OpenAI API (`gpt-4o-mini`) · Airtable · JavaScript · Slack
 
 ---
 
@@ -10,27 +9,58 @@
 
 **DevSpec AI** es un sistema agéntico modular desarrollado en **n8n** que transforma requerimientos informales en especificaciones funcionales (historias de usuario y criterios de aceptación BDD) o diseños de arquitectura técnica (endpoints REST, modelos de datos y componentes).
 
-En esta segunda entrega, el sistema evoluciona de un flujo único hacia una arquitectura distribuida bajo el patrón **Manager-Worker**, desacoplando la orquestación de la ejecución especializada en tres workflows independientes:
+Construido bajo el patrón **Manager-Worker** en tres workflows independientes, en esta tercera entrega el sistema incorpora una **Capa de Memoria Híbrida** (corto plazo en RAM + persistencia externa en **Airtable — Plan Free**) con inyección segura de contexto, compresión automática al superar los 5 mensajes e idempotencia estricta por sesión:
 
-* **`DevSpec_AI_Manager`:** Orquestador central estructurado en 5 bloques (*Ingreso y Enrutamiento Híbrido*, *Rama Funcional*, *Rama Técnica*, *Fallback* y *Contingencia y Salida*).
-* **`Worker_PO_Especialista`:** Sub-workflow de ingeniería de requerimientos que valida el contrato de entrada, genera historias de usuario con criterios BDD mediante IA y devuelve un JSON estructurado de éxito o error controlado.
-* **`Worker_Dev_Especialista`:** Sub-workflow de arquitectura de software que valida el contrato de entrada, diseña endpoints REST, modelos de datos y componentes técnicos con IA y retorna un JSON estructurado de éxito o contingencia.
+- **`DevSpec_AI_Manager`:** Orquestador central estructurado en **6 bloques funcionales** (*Ingreso y Enrutamiento Híbrido*, *Rama Funcional*, *Rama Técnica*, *Fallback*, *Contingencia y Salida*, y *Memoria y Compresión > 5 mensajes*).
+- **`Worker_PO_Especialista`:** Sub-workflow de ingeniería de requerimientos que valida el contrato de entrada, genera historias de usuario con criterios BDD mediante IA y devuelve un JSON estructurado de éxito o error controlado.
+- **`Worker_Dev_Especialista`:** Sub-workflow de arquitectura de software que valida el contrato de entrada, diseña endpoints REST, modelos de datos y componentes técnicos con IA y retorna un JSON estructurado de éxito o contingencia.
 
 ---
 
 ## 2. Arquitectura y Decisiones Técnicas
 
-* **Enrutamiento Híbrido en Dos Capas:**
-  * *Capa 1 — Determinista (`Switch_Comandos_Explicitos`):* Detecta prefijos explícitos (`/spec` para rama funcional; `/arch`, `/tech` o `/dev` para rama técnica) y deriva sin consumir tokens del clasificador.
-  * *Capa 2 — Semántica (`Agente_Clasificador_Intencion` + `Switch_Categorias_IA`):* Clasifica mensajes en lenguaje natural dentro de una taxonomía cerrada de 3 categorías: `NUEVA_ESPECIFICACION`, `ESPECIFICACION_TECNICA` y `FALLBACK`.
-* **Mitigación del "Pasillo de la Muerte" (*Data Stuffing*):** Nodos de sanitización (`Sanitizar_Nueva_Spec` y `Sanitizar_Spec_Tecnica`) con *Include Other Input Fields: OFF* para enviar únicamente el payload atómico requerido por cada Worker.
-* **Ejecución Síncrona:** Los nodos `Call Worker_PO_Especialista` y `Call Worker_Dev_Especialista` operan con **`Wait For Sub-Workflow Completion: ON`**.
-* **Resiliencia y Time-Out:** Ambos Workers tienen configurado **`Timeout Workflow: 45 segundos`** y validación interna de esquema (`Validar_Contrato_*`). Ante entradas inválidas retornan un JSON controlado (`status: "error"`, `error_code: "INVALID_INPUT_SCHEMA"`); ante fallos de infraestructura, el Manager utiliza **`On Error: Continue (using error output)`**.
-* **Observabilidad:** Cada consulta genera un `correlation_id` único en `Contexto_y_Trazabilidad` que viaja de extremo a extremo y se audita automáticamente en Slack (`#devspec-logs`).
+### Orquestación y Resiliencia (Manager-Worker)
+- **Enrutamiento Híbrido en Dos Capas:**
+  - *Capa 1 — Determinista (`Switch_Comandos_Explicitos`):* Detecta prefijos explícitos (`/spec` para rama funcional; `/arch`, `/tech` o `/dev` para rama técnica) y deriva sin consumir tokens del clasificador.
+  - *Capa 2 — Semántica (`Agente_Clasificador_Intencion` en modo Tools Agent + `Switch_Categorias_IA`):* Clasifica mensajes en lenguaje natural dentro de una taxonomía cerrada de 3 categorías (`NUEVA_ESPECIFICACION`, `ESPECIFICACION_TECNICA` y `FALLBACK`), apoyándose en el contexto persistido para desambiguar mensajes cortos.
+- **Mitigación del "Pasillo de la Muerte" (*Data Stuffing*):** Nodos de sanitización (`Sanitizar_Nueva_Spec` y `Sanitizar_Spec_Tecnica`) con *Include Other Input Fields: OFF* para enviar únicamente el payload atómico requerido por cada Worker.
+- **Ejecución Síncrona:** `Call Worker_PO_Especialista` y `Call Worker_Dev_Especialista` operan con **`Wait For Sub-Workflow Completion: ON`**.
+- **Resiliencia y Time-Out:** Ambos Workers tienen **`Timeout Workflow: 45 segundos`** y validación interna de contrato (`Validar_Contrato_*`). Ante entradas inválidas retornan un JSON controlado (`status: "error"`, `error_code: "INVALID_INPUT_SCHEMA"`); ante fallos de infraestructura, el Manager utiliza **`On Error: Continue (using error output)`**.
+- **Observabilidad:** Cada consulta genera un `correlation_id` único en `Contexto_y_Trazabilidad` que viaja de extremo a extremo y se audita automáticamente en Slack (`#devspec-logs`).
+
+### Capa de Memoria Persistente, Seguridad y Compresión (Módulo 3)
+- **Persistencia Externa en Airtable (`DevSpec_AI_Memoria` → `Memoria_Sesiones`):**
+  - Lectura resiliente por `Session_ID` (`Buscar_Memoria_Sesion` con **`Always Output Data: ON`**) para evitar que sesiones nuevas detengan el flujo.
+  - Bifurcación determinista (`Existe_Memoria_Sesion`): los usuarios recurrentes cargan su estado desde `Set_Contexto_Recurrente`; los nuevos crean su registro base (`Crear_Memoria_Inicial` con estado `nuevo`) y continúan por `Set_Contexto_Nuevo`.
+- **Buffer Unificado de Corto Plazo:** Tras la respuesta en `Chat`, los nodos `Guardar_Turno_Memoria` y `Leer_Historial_Memoria` comparten un único sub-nodo **`Simple Memory`** (`Context Window Length: 20`, `Key: sessionId`).
+- **Context Engineering y Blindaje de Seguridad:**
+  - Desacoplamiento del motor de base de datos mediante mapeo explícito en `Set_Contexto_Recurrente`: `Nombre del usuario` → `user_name`, `Estado del caso` → `status`, `Resumen consolidado` → `last_summary`.
+  - Inyección en el *System Message* encerrada entre delimitadores rígidos `[INICIO DE CONTEXTO COMPARTIDO]` y `[FIN DEL CONTEXTO COMPARTIDO]`, instruyendo al modelo a tratar el bloque únicamente como referencia pasiva (mitigación de *prompt injection*).
+  - Saneamiento en tiempo de ejecución con `.replace(/[{}]/g, '')` para evitar colisiones de llaves JSON con el motor de plantillas de LangChain en n8n.
+- **Compresión Agéntica (`> 5 mensajes`) e Idempotencia:**
+  - El nodo IF `Supero_5_Mensajes` dispara la compresión solo cuando el historial supera el umbral, evitando consumo innecesario de tokens en charlas cortas.
+  - `Resumir_Conversacion_LLM` invoca a **`gpt-4o-mini`** (`Temperature = 0.1`) con un *System Prompt* estricto que prohíbe bloques markdown y exige JSON puro.
+  - `Parsear_Resumen_JSON` (JavaScript) limpia saltos de línea, protege el `JSON.parse()` con `try/catch` de contingencia y compacta `resumen_consolidado` y `datos_clave` (separados por `|`) en una sola línea segura.
+  - `Actualizar_Memoria_Sesion` ejecuta **`Create or update a record` (`upsert`)** haciendo match por `Session_ID`, omitiendo `Nombre del usuario` para no sobreescribirlo, actualizando la marca temporal ISO 8601 y transicionando `Estado del caso` a `en_progreso` sin generar filas duplicadas.
 
 ---
 
-## 3. Contratos de Interfaz (JSON)
+## 3. Esquema de Base de Datos (Airtable)
+
+Base: `DevSpec_AI_Memoria` · Tabla: `Memoria_Sesiones`
+
+| Columna | Tipo | Propósito |
+| :--- | :--- | :--- |
+| `Session_ID` | Single line text | Clave primaria lógica de aislamiento e idempotencia (`sessionId` de n8n). |
+| `Nombre del usuario` | Single line text | Identificador del usuario (`Usuario` por defecto; preservado en actualizaciones). |
+| `Fecha de actualización` | Date & time | Timestamp ISO 8601 (`{{ $now.toISO() }}`) del último guardado o compresión. |
+| `Resumen consolidado` | Long text | JSON compactado en una sola línea generado por `gpt-4o-mini`. |
+| `Estado del caso` | Single select | Ciclo de vida de la sesión (`nuevo` → `en_progreso`). |
+| `Datos clave` | Long text | Hechos accionables y próxima acción en línea única separados por `\|`. |
+
+---
+
+## 4. Contratos de Interfaz (JSON)
 
 ### Entrada (`Manager → Worker`)
 ```json
@@ -38,21 +68,6 @@ En esta segunda entrega, el sistema evoluciona de un flujo único hacia una arqu
   "user_query": "Descripción limpia del requerimiento",
   "correlation_id": "req_1796344800579_129",
   "categoria": "NUEVA_ESPECIFICACION"
-}
-```
-*(En `Worker_Dev_Especialista`, el payload incluye además los campos `Titulo` e `Historia_Usuario`).*
-
-### Salida Exitosa (`Worker → Manager`)
-```json
-{
-  "status": "success",
-  "worker": "Worker_PO_Especialista",
-  "correlation_id": "req_1796344800579_129",
-  "data": {
-    "titulo": "Aplicación de cupones de descuento en el checkout",
-    "historia_usuario": "Como cliente, quiero aplicar cupones...",
-    "criterios_aceptacion": [ "..." ]
-  }
 }
 ```
 
@@ -63,51 +78,31 @@ En esta segunda entrega, el sistema evoluciona de un flujo único hacia una arqu
   "worker": "Worker_Dev_Arquitecto",
   "correlation_id": "req_1796343946904_123",
   "error_code": "INVALID_INPUT_SCHEMA",
-  "message": "Falta información mínima válida (Titulo o Historia_Usuario) para diseñar los componentes técnicos."
+  "message": "Falta información mínima válida para procesar la solicitud."
+}
+```
+
+### Memoria Comprimida (`Resumir_Conversacion_LLM → Airtable`)
+```json
+{
+  "asunto_principal": "Implementación de cupones de descuento en el checkout",
+  "puntos_clave": [
+    "Humberto es el solicitante del proyecto",
+    "Fecha de vencimiento y monto mínimo de compra de 10000 pesos",
+    "Un solo uso por usuario y no acumulable con otras promociones"
+  ],
+  "accion_requerida": "Definir los índices de la tabla de cupones y cerrar criterios de aceptación"
 }
 ```
 
 ---
 
-## 4. Estructura de Archivos del Repositorio
+## 5. Validación Punta a Punta (Testing)
 
-* `preentrega_modulo2_Galindo_Humberto.pdf` — Documentación técnica completa y evidencias de ejecución.
-* `manager_modulo2_Galindo_Humberto.json` — Flujo orquestador principal (`DevSpec_AI_Manager`).
-* `worker1_po_modulo2_Galindo_Humberto.json` — Sub-workflow especialista funcional (`Worker_PO_Especialista`).
-* `worker2_dev_modulo2_Galindo_Humberto.json` — Sub-workflow especialista técnico (`Worker_Dev_Especialista`).
-
----
-
-## 5. Prerrequisitos y Credenciales Requeridas
-
-1. **OpenAI Credential:** Tipo *OpenAI API* con cuota activa para el modelo configurado en los nodos `OpenAI Chat Model` (Manager y ambos Workers).
-2. **Slack Credential:** Tipo *Slack API* (OAuth2 o Bot User Token) con permisos `chat:write` en el canal de auditoría (`#devspec-logs`).
-
----
-
-## 6. Guía de Instalación e Importación en n8n
-
-> **Importante:** Importa primero los dos Workers para poder vincularlos luego desde el Manager.
-
-1. **Importar los Workers:** En n8n, crea dos workflows nuevos, abre el menú superior derecho (`...`) → **Import from File** e importa `worker1_po_modulo2_Galindo_Humberto.json` y `worker2_dev_modulo2_Galindo_Humberto.json`.
-2. **Configurar los Workers:** En cada uno, vincula tu credencial en `OpenAI Chat Model`, verifica en *Settings* que **Timeout Workflow** esté en **45 segundos** y guarda los cambios.
-3. **Importar el Manager:** Crea un nuevo workflow e importa `manager_modulo2_Galindo_Humberto.json`.
-4. **Vincular Sub-workflows y Credenciales en el Manager:**
-   * En `Call Worker_PO_Especialista`, selecciona `Worker_PO_Especialista` en el campo *Workflow* y verifica que **Wait For Sub-Workflow Completion** esté en **ON**.
-   * En `Call Worker_Dev_Especialista`, selecciona `Worker_Dev_Especialista` y verifica que **Wait For Sub-Workflow Completion** esté en **ON**.
-   * Asigna tu credencial de OpenAI en el nodo `OpenAI Chat Model` (conectado a `Agente_Clasificador_Intencion`).
-   * Asigna tu credencial de Slack y el canal `#devspec-logs` en los nodos de notificación (`Notificar_Exito_Slack*` y `Notificar_Error_Slack*`).
-5. **Guardar y Probar:** Haz clic en **Save** y abre el chat integrado (**Open chat**) en `DevSpec_AI_Manager`.
-
----
-
-## 7. Casos de Prueba Rápidos
-
-| Escenario | Entrada en el Chat | Resultado Esperado |
-| :--- | :--- | :--- |
-| **Rama Funcional (PO)** | `Necesito que los clientes puedan aplicar cupones de descuento en el checkout validando vigencia y límite de usos.` | Clasifica como `NUEVA_ESPECIFICACION`, ejecuta `Worker_PO_Especialista`, registra en Slack y devuelve Historia de Usuario + BDD. |
-| **Rama Técnica (Dev)** | `Diseña la arquitectura, endpoints REST y modelo relacional para autenticación con JWT y refresh tokens.` | Clasifica como `ESPECIFICACION_TECNICA`, ejecuta `Worker_Dev_Especialista`, registra en Slack y devuelve el diseño técnico. |
-| **Ruta de Error Controlado** | `/arch` *(o `/spec` sin descripción)* | Enruta por Capa 1, el Worker devuelve `status: "error"` (`INVALID_INPUT_SCHEMA`), notifica en Slack y responde en el chat sin bloquear al Manager. |
-````[cite: 21, 22, 23, 24, 25, 26, 27]
-
+El flujo completo fue validado mediante una batería secuencial de pruebas funcionales y de regresión:
+1. **Usuario Nuevo (Turno 1):** Creación limpia de sesión en Airtable (`nuevo`) sin abortar ante búsqueda vacía ni disparar compresión.
+2. **Usuario Recurrente sin Compresión:** Recuperación e inyección del contexto compartido manteniendo `Supero_5_Mensajes = false` y una única fila.
+3. **Compresión Automática (`> 5 mensajes`) e Idempotencia:** Generación de JSON estricto con `gpt-4o-mini`, saneamiento en una sola línea sin caer en `catch` y `upsert` sobre la misma fila (`en_progreso`).
+4. **Lectura de Memoria Comprimida:** Re-inyección del JSON almacenado sin errores de llaves `{}` en LangChain y preservación de `Nombre del usuario`.
+5. **Aislamiento Estricto entre Sesiones:** Generación de un nuevo `Session_ID` independiente (`nuevo`) sin filtración de contexto entre conversaciones activas.
 ```
