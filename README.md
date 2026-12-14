@@ -1,108 +1,139 @@
-# DevSpec AI — Arquitectura Modular Multi-Agente con Memoria Persistente
+# DevSpec AI — Checkpoint Módulo 4: Integraciones Empresariales (n8n)
 
-**Tercera Pre-entrega — Proyecto Integrador de AI Automation Avanzado (Coderhouse)**  
-**Autor:** Humberto Galindo | **Comisión:** 97325 | **Stack:** n8n · OpenAI API (`gpt-4o-mini`) · Airtable · JavaScript · Slack
-
----
-
-## 1. Descripción del Proyecto
-
-**DevSpec AI** es un sistema agéntico modular desarrollado en **n8n** que transforma requerimientos informales en especificaciones funcionales (historias de usuario y criterios de aceptación BDD) o diseños de arquitectura técnica (endpoints REST, modelos de datos y componentes).
-
-Construido bajo el patrón **Manager-Worker** en tres workflows independientes, en esta tercera entrega el sistema incorpora una **Capa de Memoria Híbrida** (corto plazo en RAM + persistencia externa en **Airtable — Plan Free**) con inyección segura de contexto, compresión automática al superar los 5 mensajes e idempotencia estricta por sesión:
-
-- **`DevSpec_AI_Manager`:** Orquestador central estructurado en **6 bloques funcionales** (*Ingreso y Enrutamiento Híbrido*, *Rama Funcional*, *Rama Técnica*, *Fallback*, *Contingencia y Salida*, y *Memoria y Compresión > 5 mensajes*).
-- **`Worker_PO_Especialista`:** Sub-workflow de ingeniería de requerimientos que valida el contrato de entrada, genera historias de usuario con criterios BDD mediante IA y devuelve un JSON estructurado de éxito o error controlado.
-- **`Worker_Dev_Especialista`:** Sub-workflow de arquitectura de software que valida el contrato de entrada, diseña endpoints REST, modelos de datos y componentes técnicos con IA y retorna un JSON estructurado de éxito o contingencia.
+Evolución del sistema multi-agente **DevSpec AI** (`DevSpec_AI_M4_Integraciones`) desarrollado en **n8n (entorno local)**, integrando canales productivos reales con **Gmail**, **HubSpot CRM** y **Slack** bajo controles de seguridad, prevención de bucles infinitos, consistencia de datos (anti-Error 409/400) y supervisión humana (*Human-in-the-loop*).
 
 ---
 
-## 2. Arquitectura y Decisiones Técnicas
+## Tabla de Contenidos
 
-### Orquestación y Resiliencia (Manager-Worker)
-- **Enrutamiento Híbrido en Dos Capas:**
-  - *Capa 1 — Determinista (`Switch_Comandos_Explicitos`):* Detecta prefijos explícitos (`/spec` para rama funcional; `/arch`, `/tech` o `/dev` para rama técnica) y deriva sin consumir tokens del clasificador.
-  - *Capa 2 — Semántica (`Agente_Clasificador_Intencion` en modo Tools Agent + `Switch_Categorias_IA`):* Clasifica mensajes en lenguaje natural dentro de una taxonomía cerrada de 3 categorías (`NUEVA_ESPECIFICACION`, `ESPECIFICACION_TECNICA` y `FALLBACK`), apoyándose en el contexto persistido para desambiguar mensajes cortos.
-- **Mitigación del "Pasillo de la Muerte" (*Data Stuffing*):** Nodos de sanitización (`Sanitizar_Nueva_Spec` y `Sanitizar_Spec_Tecnica`) con *Include Other Input Fields: OFF* para enviar únicamente el payload atómico requerido por cada Worker.
-- **Ejecución Síncrona:** `Call Worker_PO_Especialista` y `Call Worker_Dev_Especialista` operan con **`Wait For Sub-Workflow Completion: ON`**.
-- **Resiliencia y Time-Out:** Ambos Workers tienen **`Timeout Workflow: 45 segundos`** y validación interna de contrato (`Validar_Contrato_*`). Ante entradas inválidas retornan un JSON controlado (`status: "error"`, `error_code: "INVALID_INPUT_SCHEMA"`); ante fallos de infraestructura, el Manager utiliza **`On Error: Continue (using error output)`**.
-- **Observabilidad:** Cada consulta genera un `correlation_id` único en `Contexto_y_Trazabilidad` que viaja de extremo a extremo y se audita automáticamente en Slack (`#devspec-logs`).
-
-### Capa de Memoria Persistente, Seguridad y Compresión (Módulo 3)
-- **Persistencia Externa en Airtable (`DevSpec_AI_Memoria` → `Memoria_Sesiones`):**
-  - Lectura resiliente por `Session_ID` (`Buscar_Memoria_Sesion` con **`Always Output Data: ON`**) para evitar que sesiones nuevas detengan el flujo.
-  - Bifurcación determinista (`Existe_Memoria_Sesion`): los usuarios recurrentes cargan su estado desde `Set_Contexto_Recurrente`; los nuevos crean su registro base (`Crear_Memoria_Inicial` con estado `nuevo`) y continúan por `Set_Contexto_Nuevo`.
-- **Buffer Unificado de Corto Plazo:** Tras la respuesta en `Chat`, los nodos `Guardar_Turno_Memoria` y `Leer_Historial_Memoria` comparten un único sub-nodo **`Simple Memory`** (`Context Window Length: 20`, `Key: sessionId`).
-- **Context Engineering y Blindaje de Seguridad:**
-  - Desacoplamiento del motor de base de datos mediante mapeo explícito en `Set_Contexto_Recurrente`: `Nombre del usuario` → `user_name`, `Estado del caso` → `status`, `Resumen consolidado` → `last_summary`.
-  - Inyección en el *System Message* encerrada entre delimitadores rígidos `[INICIO DE CONTEXTO COMPARTIDO]` y `[FIN DEL CONTEXTO COMPARTIDO]`, instruyendo al modelo a tratar el bloque únicamente como referencia pasiva (mitigación de *prompt injection*).
-  - Saneamiento en tiempo de ejecución con `.replace(/[{}]/g, '')` para evitar colisiones de llaves JSON con el motor de plantillas de LangChain en n8n.
-- **Compresión Agéntica (`> 5 mensajes`) e Idempotencia:**
-  - El nodo IF `Supero_5_Mensajes` dispara la compresión solo cuando el historial supera el umbral, evitando consumo innecesario de tokens en charlas cortas.
-  - `Resumir_Conversacion_LLM` invoca a **`gpt-4o-mini`** (`Temperature = 0.1`) con un *System Prompt* estricto que prohíbe bloques markdown y exige JSON puro.
-  - `Parsear_Resumen_JSON` (JavaScript) limpia saltos de línea, protege el `JSON.parse()` con `try/catch` de contingencia y compacta `resumen_consolidado` y `datos_clave` (separados por `|`) en una sola línea segura.
-  - `Actualizar_Memoria_Sesion` ejecuta **`Create or update a record` (`upsert`)** haciendo match por `Session_ID`, omitiendo `Nombre del usuario` para no sobreescribirlo, actualizando la marca temporal ISO 8601 y transicionando `Estado del caso` a `en_progreso` sin generar filas duplicadas.
+1. [Arquitectura General del Workflow](#1-arquitectura-general-del-workflow)
+2. [Autenticación, Conectores Nativos y Principio de Mínimo Privilegio](#2-autenticación-conectores-nativos-y-principio-de-mínimo-privilegio)
+3. [Los 4 Nodos Críticos del Módulo 4](#3-los-4-nodos-críticos-del-módulo-4)
+4. [Matriz de Pruebas y Evidencias (Regresión Completa)](#4-matriz-de-pruebas-y-evidencias-regresión-completa)
+5. [Estructura del Repositorio e Instrucciones de Importación](#5-estructura-del-repositorio-e-instrucciones-de-importación)
 
 ---
 
-## 3. Esquema de Base de Datos (Airtable)
+## 1. Arquitectura General del Workflow
 
-Base: `DevSpec_AI_Memoria` · Tabla: `Memoria_Sesiones`
+El flujo conserva intacta la arquitectura **Manager / Workers** del Módulo 3 (memoria por sesión en Airtable + Simple Memory, clasificación híbrida con OpenAI, `Worker_PO_Especialista`, `Worker_Dev_Especialista`, `Fallback` y compresión de historial a partir de 5 turnos) e incorpora dos nuevos bloques de integración empresarial:
 
-| Columna | Tipo | Propósito |
-| :--- | :--- | :--- |
-| `Session_ID` | Single line text | Clave primaria lógica de aislamiento e idempotencia (`sessionId` de n8n). |
-| `Nombre del usuario` | Single line text | Identificador del usuario (`Usuario` por defecto; preservado en actualizaciones). |
-| `Fecha de actualización` | Date & time | Timestamp ISO 8601 (`{{ $now.toISO() }}`) del último guardado o compresión. |
-| `Resumen consolidado` | Long text | JSON compactado en una sola línea generado por `gpt-4o-mini`. |
-| `Estado del caso` | Single select | Ciclo de vida de la sesión (`nuevo` → `en_progreso`). |
-| `Datos clave` | Long text | Hechos accionables y próxima acción en línea única separados por `\|`. |
+* **Bloque `0. Seguridad e Ingesta (Nodos ① y ④)`:** ingesta en tiempo real desde Gmail, filtro anti-bucles (`IF_Anti_AutoReply`), sanitización de payload (`Set_Limpiar_Payload`) y validación de formato de correo (`IF_Email_Valido`).
+* **Bloques `1` al `6` (Core Multi-Agente M3):** enrutamiento híbrido, ejecución de especialistas PO/Dev, contingencia y gestión de memoria conversacional.
+* **Bloque `7. Integraciones CRM + HITL + Slack (Nodos ②, ③ y ④)`:** sincronización sin duplicados contra HubSpot CRM, creación de borrador en Gmail (*Human-in-the-loop*) y notificación interna limpia en Slack (`#devspec-logs`).
+
+![Arquitectura General DevSpec AI M4](img/02_arquitectura_general.png)
 
 ---
 
-## 4. Contratos de Interfaz (JSON)
+## 2. Autenticación, Conectores Nativos y Principio de Mínimo Privilegio
 
-### Entrada (`Manager → Worker`)
-```json
-{
-  "user_query": "Descripción limpia del requerimiento",
-  "correlation_id": "req_1796344800579_129",
-  "categoria": "NUEVA_ESPECIFICACION"
-}
+Todas las integraciones operan mediante conectores nativos de n8n, sin credenciales ni claves *hardcodeadas* dentro del archivo JSON exportado.
+
+| Servicio | Conector Nativo en n8n | Método de Autenticación | Alcance / Principio de Mínimo Privilegio |
+| :--- | :--- | :--- | :--- |
+| **Gmail** | `Gmail Trigger` / `Gmail` | **OAuth 2.0** (`Gmail OAuth2 API`) | Lectura de bandeja de entrada y creación de borradores (*Drafts*), sin permiso de envío automático desatendido en el flujo. |
+| **HubSpot CRM** | `HubSpot` | **App Token / Clave de servicio** (`DevSpec_AI_n8n`) | Restringido exclusivamente a `crm.objects.contacts.read` y `crm.objects.contacts.write` (sin acceso a deals, tickets ni borrado masivo). |
+| **Slack** | `Slack` | **Slack API / Bot Token** (`Slack account 2`) | Publicación restringida exclusivamente al canal interno `#devspec-logs`. |
+
+> **Nota técnica sobre HubSpot (Excepción OAuth 2.0 en entorno local):** HubSpot reemplazó las aplicaciones privadas heredadas por **Claves de servicio** (*Service Keys*) para integraciones API directas. Dado que el entorno corre en n8n local sin dominio HTTPS público para el callback OAuth2 de HubSpot, se implementó una Clave de servicio dedicada (`DevSpec_AI_n8n`) aplicando estrictamente el **Principio de Mínimo Privilegio** únicamente sobre el objeto *Contacts*.
+
+### Evidencia de Credenciales Activas en n8n
+![Credenciales configuradas en n8n](img/01_credentials_n8n.png)
+
+### Evidencia de Scopes Mínimos en HubSpot (`DevSpec_AI_n8n`)
+![Scopes mínimos en HubSpot](img/10_hubspot_scopes_minimos.png)
+
+---
+
+## 3. Los 4 Nodos Críticos del Módulo 4
+
+### Nodo ① — Contención de Bucles Infinitos (`IF_Anti_AutoReply` → `Cortar_Bucle_AutoReply`)
+* **Ubicación:** Bloque `0. Seguridad e Ingesta`.
+* **Función:** Evalúa remitente y asunto inmediatamente después de `Gmail Trigger` para detectar respuestas automáticas (`no-reply`, `noreply`, `mailer-daemon`, `out of office`, `auto-reply`, `automatic reply`, etc.).
+* **Comportamiento:** Si la condición es `true`, deriva inmediatamente a `Cortar_Bucle_AutoReply`, deteniendo la ejecución antes de consumir créditos de OpenAI o consultar Airtable/HubSpot.
+
+### Nodo ② — Fuente Única de Verdad y Anti-Error 409 (`Buscar_Contacto_CRM` → `IF_Existe_Contacto_CRM`)
+* **Ubicación:** Bloque `7. Integraciones CRM + HITL + Slack`.
+* **Función:** Implementa el patrón **Lookup-before-Create** buscando el correo del cliente en HubSpot antes de escribir.
+* **Configuración crítica:** `Buscar_Contacto_CRM` opera con **`Always Output Data: ON`** para garantizar que, ante un cliente nuevo (0 resultados), el flujo no se corte y continúe hacia `IF_Existe_Contacto_CRM`:
+  * **Rama `true` (`Actualizar_Contacto_CRM`):** actualiza el contacto existente (estado `IN_PROGRESS` / *En curso*), evitando el **Error 409 (Conflict / Duplicate)**.
+  * **Rama `false` (`Crear_Contacto_CRM`):** da de alta el nuevo contacto en HubSpot (`NEW` / *Nuevo*).
+
+### Nodo ③ — Barrera Human-in-the-Loop (`Crear_Borrador_HITL`)
+* **Ubicación:** Bloque `7. Integraciones CRM + HITL + Slack`.
+* **Función:** En lugar de enviar respuestas generadas por IA directamente al cliente, utiliza la operación **`Create Draft`** de Gmail.
+* **Comportamiento:** Genera un borrador dentro de la carpeta **Borradores (`in:draft`)** con el destinatario, asunto y respuesta estructurada listos para revisión y aprobación final por un humano.
+
+### Nodo ④ — Prevención de Error 400 y Limpieza de Payload (`Set_Limpiar_Payload`, `IF_Email_Valido` y `Set_Payload_Slack`)
+* **Prevención de Error 400:** `Set_Limpiar_Payload` normaliza los campos entrantes y `IF_Email_Valido` valida el formato del remitente; si es inválido, corta la ejecución por la rama `false` hacia `Cortar_Bucle_AutoReply` antes de invocar APIs externas.
+* **Limpieza previa a mensajería:** `Set_Payload_Slack` filtra HTML, adjuntos binarios y metadatos crudos, enviando a `Notificar_Equipo_Slack` únicamente un resumen estructurado (*Cliente, Asunto y Estado HITL*).
+
+---
+
+## 4. Matriz de Pruebas y Evidencias (Regresión Completa)
+
+| Caso | Escenario Probado | Resultado Esperado | Estado |
+| :--- | :--- | :--- | :---: |
+| **Caso 1** | Cliente existente (`humpro209@gmail.com`) — Historias de Usuario (Módulo de Pagos / Worker PO) | `IF_Existe_Contacto_CRM` (`true`) → `Actualizar_Contacto_CRM` sin Error 409 + Borrador HITL + Aviso en Slack. | Aprobado |
+| **Caso 2** | Cliente nuevo (`sofia.nueva@startupdemo.com`) — Arquitectura API JWT (Worker Dev) | `Always Output Data: ON` → `IF_Existe_Contacto_CRM` (`false`) → `Crear_Contacto_CRM` + Borrador HITL + Aviso en Slack. | Aprobado |
+| **Caso 3** | Correo automático (*Out of office* / `no-reply@`) | `IF_Anti_AutoReply` (`true`) → corte inmediato en `Cortar_Bucle_AutoReply` (0 llamadas a LLM/CRM/Gmail). | Aprobado |
+| **Caso 4** | Remitente corrupto (`correo-malformado-sin-arroba`) | `IF_Email_Valido` (`false`) → corte inmediato antes de Airtable/OpenAI/HubSpot (prevención de Error 400). | Aprobado |
+| **Caso 5** | Consulta fuera de alcance (*Fallback*) + Payload con HTML enriquecido y adjunto | Ejecución completa sin romper referencias y notificación limpia en `#devspec-logs` sin HTML ni binarios. | Aprobado |
+
+### Evidencia Caso 1: Actualización de Contacto Existente (`Update` en HubSpot + Worker PO)
+![Caso 1 Update CRM](img/03_caso1_update_crm.png)
+
+### Evidencia Caso 2: Alta de Contacto Nuevo (`Create` en HubSpot + Worker Dev)
+![Caso 2 Create CRM](img/04_caso2_create_crm.png)
+
+### Evidencia Caso 3: Corte de Bucle Infinito (`IF_Anti_AutoReply` = `true`)
+![Caso 3 Anti AutoReply](img/05_caso3_anti_autoreply.png)
+
+### Evidencia Caso 4: Bloqueo de Remitente Inválido (`IF_Email_Valido` = `false` — Anti-Error 400)
+![Caso 4 Email Inválido](img/06_caso4_email_invalido.png)
+
+### Evidencia en HubSpot CRM: Fuente Única de Verdad (5 contactos, sin duplicados)
+![Contactos en HubSpot CRM](img/07_hubspot_crm_contactos.png)
+
+### Evidencia en Gmail: Borrador Human-in-the-Loop (`in:draft`, sin envío automático)
+![Borrador HITL en Gmail](img/08_gmail_borrador_hitl.jpg)
+
+### Evidencia en Slack (`#devspec-logs`): Notificaciones Limpias y Trazables
+![Notificaciones limpias en Slack](img/09_slack_notificaciones.png)
+
+---
+
+## 5. Estructura del Repositorio e Instrucciones de Importación
+
+```text
+DevSpec-IA-Proyect/
+├── checkpoint4_Humberto_Galindo.json   # Workflow principal del Módulo 4 (Integraciones Gmail, HubSpot CRM, HITL y Slack)
+├── DevSpec_AI_Manager.json             # Versión previa del Manager (Módulo 3 — Memoria persistente en Airtable)
+├── Worker_PO_Especialista.json         # Sub-workflow especialista en Product Ownership (Historias de Usuario)
+├── Worker_Dev_Especialista.json        # Sub-workflow especialista en Arquitectura Técnica
+├── checkpoint1_Humberto_Galindo.json   # Entregable histórico del Módulo 1
+├── README.md
+└── img/
+    ├── 01_credentials_n8n.png
+    ├── 02_arquitectura_general.png
+    ├── 03_caso1_update_crm.png
+    ├── 04_caso2_create_crm.png
+    ├── 05_caso3_anti_autoreply.png
+    ├── 06_caso4_email_invalido.png
+    ├── 07_hubspot_crm_contactos.png
+    ├── 08_gmail_borrador_hitl.jpg
+    ├── 09_slack_notificaciones.png
+    └── 10_hubspot_scopes_minimos.png
 ```
 
-### Salida de Contingencia (`Worker → Manager`)
-```json
-{
-  "status": "error",
-  "worker": "Worker_Dev_Arquitecto",
-  "correlation_id": "req_1796343946904_123",
-  "error_code": "INVALID_INPUT_SCHEMA",
-  "message": "Falta información mínima válida para procesar la solicitud."
-}
-```
-
-### Memoria Comprimida (`Resumir_Conversacion_LLM → Airtable`)
-```json
-{
-  "asunto_principal": "Implementación de cupones de descuento en el checkout",
-  "puntos_clave": [
-    "Humberto es el solicitante del proyecto",
-    "Fecha de vencimiento y monto mínimo de compra de 10000 pesos",
-    "Un solo uso por usuario y no acumulable con otras promociones"
-  ],
-  "accion_requerida": "Definir los índices de la tabla de cupones y cerrar criterios de aceptación"
-}
-```
-
----
-
-## 5. Validación Punta a Punta (Testing)
-
-El flujo completo fue validado mediante una batería secuencial de pruebas funcionales y de regresión:
-1. **Usuario Nuevo (Turno 1):** Creación limpia de sesión en Airtable (`nuevo`) sin abortar ante búsqueda vacía ni disparar compresión.
-2. **Usuario Recurrente sin Compresión:** Recuperación e inyección del contexto compartido manteniendo `Supero_5_Mensajes = false` y una única fila.
-3. **Compresión Automática (`> 5 mensajes`) e Idempotencia:** Generación de JSON estricto con `gpt-4o-mini`, saneamiento en una sola línea sin caer en `catch` y `upsert` sobre la misma fila (`en_progreso`).
-4. **Lectura de Memoria Comprimida:** Re-inyección del JSON almacenado sin errores de llaves `{}` en LangChain y preservación de `Nombre del usuario`.
-5. **Aislamiento Estricto entre Sesiones:** Generación de un nuevo `Session_ID` independiente (`nuevo`) sin filtración de contexto entre conversaciones activas.
-```
+### Cómo importar y ejecutar el workflow en n8n
+1. En tu instancia de n8n, importa primero los sub-workflows **`Worker_PO_Especialista.json`** y **`Worker_Dev_Especialista.json`** (`...` → **Import from File**) y guárdalos.
+2. Crea un nuevo workflow vacío e importa el flujo principal **`checkpoint4_Humberto_Galindo.json`**.
+3. Verifica en los nodos **`Call Worker_PO_Especialista`** y **`Call Worker_Dev_Especialista`** que apunten a los sub-workflows recién importados en tu instancia.
+4. Vincula tus propias credenciales locales en los nodos correspondientes:
+   * **Gmail:** `Gmail Trigger` y `Crear_Borrador_HITL`.
+   * **HubSpot:** `Buscar_Contacto_CRM`, `Actualizar_Contacto_CRM` y `Crear_Contacto_CRM`.
+   * **Slack:** `Notificar_Equipo_Slack` (y los nodos de log de los bloques 2 y 3).
+   * **OpenAI y Airtable:** nodos del core multi-agente (Bloques 1 y 6).
+5. Ejecuta en modo prueba (`Execute workflow`) o activa el workflow para escuchar correos entrantes en tiempo real.
