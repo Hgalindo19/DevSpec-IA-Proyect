@@ -97,7 +97,7 @@ Todas las integraciones operan mediante conectores nativos de n8n, sin credencia
 ![Contactos en HubSpot CRM](img/07_hubspot_crm_contactos.png)
 
 ### Evidencia en Gmail: Borrador Human-in-the-Loop (`in:draft`, sin envío automático)
-![Borrador HITL en Gmail](img/08_gmail_borrador_hitl.jpg)
+![Borrador HITL en Gmail](img/08_gmail_borrador_hitl.png)
 
 ### Evidencia en Slack (`#devspec-logs`): Notificaciones Limpias y Trazables
 ![Notificaciones limpias en Slack](img/09_slack_notificaciones.png)
