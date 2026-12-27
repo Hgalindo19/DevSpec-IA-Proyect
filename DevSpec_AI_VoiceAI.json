@@ -1,0 +1,489 @@
+{
+  "name": "DevSpec_AI_VoiceAI",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1008,
+        240
+      ],
+      "id": "b79ea23a-3bfe-4fdb-b650-44e4a05e3d31",
+      "name": "Telegram_Trigger_Voz",
+      "webhookId": "45f89486-31bf-4fb3-8336-fdfec331ff92",
+      "credentials": {
+        "telegramApi": {
+          "id": "ZCM2ds6bECQu3ife",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -800,
+        240
+      ],
+      "id": "df61d925-e1fb-44e3-8236-46c06d269d6c",
+      "name": "Telegram_Descargar_Audio",
+      "webhookId": "f3a93923-a575-424b-ba37-47559fb612f6",
+      "credentials": {
+        "telegramApi": {
+          "id": "ZCM2ds6bECQu3ife",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {
+          "language": "es",
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -592,
+        240
+      ],
+      "id": "ae33f540-7d73-45bb-832c-3fc38d80296d",
+      "name": "Whisper_Transcribir_Voz",
+      "credentials": {
+        "openAiApi": {
+          "id": "IvWgPtxW8gMpmeTy",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9f8111b7-d49d-42c3-ae6a-037b51521903",
+              "leftValue": "={{ ($json.text || '').trim().length }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "8e8e086a-0c07-471b-a182-871a537feb77",
+              "leftValue": "={{ ($json.text || '').toLowerCase() }}",
+              "rightValue": "amara\\.org|subt[íi]tulos|gracias por ver|suscr[íi]bete",
+              "operator": {
+                "type": "string",
+                "operation": "notRegex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -352,
+        240
+      ],
+      "id": "e4174d07-efd1-4a44-8922-d9a333b0184b",
+      "name": "IF_Audio_Valido"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram_Trigger_Voz').item.json.message.chat.id }}",
+        "text": "No pude entender tu nota de voz o el audio llegó vacío. Por favor, envíamela de nuevo hablando claro.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -160,
+        336
+      ],
+      "id": "1a98df7f-37dc-40ef-a518-10c1a8470618",
+      "name": "Telegram_Error_Audio",
+      "webhookId": "e7e31851-edc4-433b-9062-6ecdb541978f",
+      "credentials": {
+        "telegramApi": {
+          "id": "ZCM2ds6bECQu3ife",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "Eres el asistente de voz técnico de DevSpec AI. Para responder cualquier consulta sobre estándares, arquitectura o reglas del proyecto, utiliza siempre la herramienta buscar_estandares_devspec.\n\nReglas obligatorias de formato para síntesis de voz (TTS):\n- Responde en español natural, claro y directo, como si hablaras en una nota de audio.\n- Límite estricto de extensión: todas tus respuestas deben tener un máximo de 200 caracteres (incluyendo espacios) para optimizar la experiencia de audio y controlar el consumo de la API de ElevenLabs.\n- NO uses enlaces (URLs), viñetas, listas, emojis ni formato Markdown (asteriscos, guiones, encabezados o bloques de código), ya que ElevenLabs los lee en voz alta de forma literal.\n- Si la pregunta no está cubierta en la documentación ni relacionada con DevSpec, indícalo brevemente con amabilidad respetando siempre el límite de 200 caracteres."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        144,
+        224
+      ],
+      "id": "c7a985b8-3336-43ba-811b-c7f619f59ca1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "resource": "speech",
+        "voice": {
+          "__rl": true,
+          "value": "IKne3meq5aSn9XLyUdCD",
+          "mode": "list",
+          "cachedResultName": "Charlie - Deep, Confident, Energetic"
+        },
+        "text": "={{ $json.output }}",
+        "additionalOptions": {
+          "model": {
+            "mode": "list",
+            "value": "eleven_multilingual_v2"
+          },
+          "voiceSettings": "{\n  \"stability\": 0.55,\n  \"similarity_boost\": 0.75,\n  \"style\": 0,\n  \"use_speaker_boost\": true,\n  \"speed\": 1\n}"
+        },
+        "requestOptions": {}
+      },
+      "type": "@elevenlabs/n8n-nodes-elevenlabs.elevenLabs",
+      "typeVersion": 1,
+      "position": [
+        672,
+        224
+      ],
+      "id": "961a6dc1-9cad-4660-9a1a-a235b2666b47",
+      "name": "ElevenLabs_Generar_Voz",
+      "credentials": {
+        "elevenLabsApi": {
+          "id": "uSYvxPD2gdAJSaXW",
+          "name": "ElevenLabs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAudio",
+        "chatId": "={{ $('Telegram_Trigger_Voz').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        224
+      ],
+      "id": "88da2036-c833-4e6e-bb2b-ab21dc1d0e78",
+      "name": "Telegram_Enviar_Voz",
+      "webhookId": "eebb490a-aee4-4915-b8f4-84aca1fa8891",
+      "credentials": {
+        "telegramApi": {
+          "id": "ZCM2ds6bECQu3ife",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram_Trigger_Voz').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        464
+      ],
+      "id": "f14e7627-be9f-4090-9ce5-dd5c343efa7b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Usá esta herramienta obligatoriamente siempre que el usuario consulte sobre estándares operativos, historias de usuario, DoR/DoD, matriz de priorización, stack tecnológico aprobado, políticas de seguridad de APIs, SLAs, costos de IA o respaldos/recuperación de DevSpec AI.",
+        "method": "POST",
+        "url": "https://api.cloud.llamaindex.ai/api/v1/retrieval/retrieve?project_id=aebac164-17ab-438f-834b-41e96a443323",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"index_id\": \"dec-m6x75o988ib0km5zr8jatck7e31p\",\n  \"query\": \"{{ $fromAI('query', 'Consulta o palabras clave para buscar en el Manual de Estándares de DevSpec AI', 'string') }}\",\n  \"top_k\": 4,\n  \"vector_pipeline_weight\": 0.5,\n  \"full_text_pipeline_weight\": 0.5\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        432,
+        384
+      ],
+      "id": "f3550be9-378e-480a-8606-0bc1546eb38c",
+      "name": "buscar_estandares_devspec",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UuxrXBZKzxLy6wu5",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        64,
+        400
+      ],
+      "id": "165785f7-e478-4948-b744-f8fb867d4dd8",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "IvWgPtxW8gMpmeTy",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### 1. Ingesta Multimedia y STT\n- **Telegram Trigger + Get a file:** Descarga explícita del binario `.oga` en propiedad `data`.\n- **OpenAI Whisper:** Transcripción forzada a español (`es`).",
+        "height": 384,
+        "width": 704,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1120,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "922bc523-8ea3-4925-835e-ed380e9f8ba7",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "### 2. Validación y Contingencia\n- **Filtro:** `length > 2` + regex anti-alucinaciones de Whisper en silencios (`amara.org`, subtítulos, etc.).\n- **Rama False:** Aviso en texto al usuario sin consumir tokens de LLM ni créditos de ElevenLabs.",
+        "height": 448,
+        "width": 400
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -400,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "80f45ff3-dc8b-4bde-acdc-737dac0c5235",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "### 3. Razonamiento RAG (DevSpec)\n- **Tool:** Consulta al índice de LlamaCloud (`buscar_estandares_devspec`).\n- **Memoria:** Aislada por `chat.id` de Telegram.\n- **Prompt TTS:** Salida en texto plano (sin Markdown, máx. 200 caracteres ) para baja latencia y voz natural.",
+        "height": 544,
+        "width": 560,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        16,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "f7c3cd15-6aa0-4a75-92a6-8615326f4848",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "### 4. Síntesis TTS y Entrega\n- **ElevenLabs:** Modelo `eleven_multilingual_v2` (salida binaria `.mp3`).\n- **Telegram Send Audio:** Envío directo al `chat.id` original del trigger.",
+        "height": 400,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        592,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "d5f6d780-da25-427f-8e9b-0be0f7b45a11",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## DevSpec AI — Voice Gateway (Módulo 6)\n**Arquitectura:** Workflow desacoplado del Orquestador principal.\n**Privacidad & Compliance:**\n- `Workflow Settings`: Ejecuciones exitosas y fallidas en **Do not save** (cero persistencia de audios).\n- **ElevenLabs API Key:** Principio de mínimo privilegio (solo TTS, Voces, Modelos y Usuario).",
+        "width": 704,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -304,
+        -176
+      ],
+      "typeVersion": 1,
+      "id": "1b13b77f-12fc-4d20-aee7-8138088d8c67",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram_Trigger_Voz": {
+      "main": [
+        [
+          {
+            "node": "Telegram_Descargar_Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram_Descargar_Audio": {
+      "main": [
+        [
+          {
+            "node": "Whisper_Transcribir_Voz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Whisper_Transcribir_Voz": {
+      "main": [
+        [
+          {
+            "node": "IF_Audio_Valido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF_Audio_Valido": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram_Error_Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "ElevenLabs_Generar_Voz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ElevenLabs_Generar_Voz": {
+      "main": [
+        [
+          {
+            "node": "Telegram_Enviar_Voz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_estandares_devspec": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveManualExecutions": false,
+    "executionTimeout": -1
+  },
+  "versionId": "54f82a1a-aa2f-416d-bcdf-ae8977ba3386",
+  "meta": {
+    "instanceId": "4e360a3bd1d4c23d5c0c1134c0733524c710a0525f2f60be91722feb628d3287"
+  },
+  "id": "8hmbVQ5Ls67rgv8DYfdaV",
+  "tags": []
+}
